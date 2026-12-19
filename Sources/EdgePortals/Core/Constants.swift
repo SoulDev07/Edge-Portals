@@ -1,5 +1,9 @@
 import Defaults
 
+enum AppInfo {
+    static let version = "1.0.0"
+}
+
 extension Defaults.Keys {
     static let hasLaunched = Key<Bool>("edgePortals.hasLaunched", default: false)
     static let engineEnabled = Key<Bool>("edgePortals.engineEnabled", default: false)

@@ -64,7 +64,7 @@ struct SettingsView: View {
                     }
                     .menuStyle(.borderlessButton)
 
-                    Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
+                    Text("v\(AppInfo.version)")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }

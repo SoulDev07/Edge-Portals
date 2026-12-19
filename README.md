@@ -26,9 +26,7 @@ Example: an external display sits to the right of a MacBook. Natively the cursor
 
 - Multi-edge crossing. Enable any combination of left, right, top, and bottom edges per display.
 - Multiple edges can point to the same target display.
-- Automatic to-and-fro routes.
-- Per-display configuration with four edges and dropdown targets.
-- Adjustable sensitivity through `Defaults` keys.
+- Adjustable sensitivity (see Advanced tuning).
 - Menu bar app with no Dock icon.
 - Auto-reconnect when displays change.
 - Requires only Accessibility and Input Monitoring permissions.
@@ -36,30 +34,47 @@ Example: an external display sits to the right of a MacBook. Natively the cursor
 ## Requirements
 
 - macOS 14 or later
-- Swift 6.4
+- Swift 6.4, only to build from source
 
-## Build and run
+## Install
 
-Simple run, with permissions attributed to your terminal:
+1. Download `EdgePortals-<version>.dmg` from the [latest release](../../releases/latest).
+2. Open the DMG and drag Edge Portals to Applications.
+3. Open Edge Portals from Applications. macOS blocks the first launch because the app is not notarized.
+4. Allow it once:
+   - macOS 15 and later: open System Settings, Privacy & Security, scroll to Security, click **Open Anyway** next to the Edge Portals message, then confirm with **Open**.
+   - macOS 14: Control-click the app, choose **Open**, then confirm with **Open**.
+5. Grant **Input Monitoring** and **Accessibility** to Edge Portals in System Settings, Privacy & Security. The app detects the grants and starts working without a restart.
+
+Releases are signed ad-hoc, so macOS asks for both permissions again after each update.
+
+## Build from source
+
+Run directly, with permissions attributed to your terminal:
 
 ```bash
 swift run
 ```
 
-Recommended packaged app, with permissions attributed to Edge Portals:
+Build the DMG:
 
 ```bash
-./scripts/make-app.sh
-open EdgePortals.app
+./scripts/make-dmg.sh
 ```
 
-Grant permission once in System Settings, Privacy and Security, Accessibility and Input Monitoring. Add and enable Edge Portals. The app keeps checking and activates itself when you grant access.
-
-Install to `/Applications`:
+Build and install to `/Applications`:
 
 ```bash
 ./scripts/install.sh
 ```
+
+Other scripts:
+
+| Script | Purpose |
+| --- | --- |
+| `scripts/reset-permissions.sh` | Reset the Input Monitoring and Accessibility grants |
+| `scripts/uninstall.sh` | Remove the app, its settings and its permissions |
+| `scripts/make-icon.sh` | Regenerate `AppIcon.icns` |
 
 ## Configure
 
@@ -90,18 +105,13 @@ defaults write com.edgeportals.app edgePortals.triggerThreshold -float 5.0
 
 Raise the threshold if brushing along an edge causes accidental jumps. Lower it for snappier crossings.
 
+## Code signing
 
-## Code signing and permissions
+macOS ties Accessibility and Input Monitoring grants to the app's code signature.
 
-macOS records Accessibility and Input Monitoring grants against the app's code signature. An ad-hoc signature changes on every rebuild and invalidates grants.
-
-`make-app.sh` looks for a real signing identity and falls back to ad-hoc:
-
-- Apple Development identity: preferred. Add your Apple ID in Xcode, Settings, Accounts. A free account is enough.
-- Self-signed code-signing certificate: create one in Keychain Access with Certificate Assistant.
-- Explicit override: `EDGEPORTALS_SIGN_IDENTITY="<name or SHA-1>" ./scripts/make-app.sh`
-
-A certificate-based signature keeps permissions valid across rebuilds. The first change from ad-hoc to a certificate requires granting permissions once.
+- `make-dmg.sh` signs ad-hoc by default, so no signing identity is embedded in a DMG you publish. An ad-hoc signature changes on every build, which invalidates earlier grants.
+- `install.sh` uses the first Apple Development identity in your keychain when one exists, which keeps grants valid across rebuilds. The first switch from ad-hoc to a certificate requires granting permissions once.
+- To choose an identity explicitly: `EDGEPORTALS_SIGN_IDENTITY="<name or SHA-1>" ./scripts/make-dmg.sh`
 
 ## Prior art
 
@@ -109,8 +119,6 @@ A certificate-based signature keeps permissions valid across rebuilds. The first
 - MousePortal teleports the cursor on Command-Tab.
 - SwitchResX changes display arrangement but adds no cursor edges.
 - LittleBigMouse and PowerToys CursorWrap are Windows-only equivalents.
-
-That gap is why this app exists.
 
 ## License
 
