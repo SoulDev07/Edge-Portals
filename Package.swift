@@ -14,6 +14,10 @@ let package = Package(
                 "Defaults"
             ],
             path: "Sources/EdgePortals"
+        ),
+        .testTarget(
+            name: "EdgePortalsTests",
+            dependencies: ["EdgePortals", "Defaults"]
         )
     ]
 )

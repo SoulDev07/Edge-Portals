@@ -8,15 +8,16 @@ import Observation
 final class PortalStore {
     static let shared = PortalStore()
 
-    private(set) var portals: [Portal] = []
-    private(set) var presets: [PortalPreset] = []
+    private(set) var portals = Defaults[.portalConfig] {
+        didSet { Defaults[.portalConfig] = portals }
+    }
+    private(set) var presets = Defaults[.presets] {
+        didSet { Defaults[.presets] = presets }
+    }
 
     var identityProvider: ((CGDirectDisplayID) -> String?)?
 
-    private init() {
-        load()
-        setupAutoSave()
-    }
+    private init() {}
 
     func portal(from display: CGDirectDisplayID, edge: PortalEdge) -> Portal? {
         portals.first { $0.fromDisplay == display && $0.fromEdge == edge }
@@ -52,79 +53,28 @@ final class PortalStore {
     }
 
     func savePreset(name: String) {
-        let preset = PortalPreset(name: name, portals: portals)
-        presets.append(preset)
-        persistPresets()
+        presets.append(PortalPreset(name: name, portals: portals))
     }
 
     func loadPreset(_ preset: PortalPreset) {
         portals = preset.portals
     }
 
-    func flush() {
-        persistTask?.cancel()
-        persist()
-        persistPresets()
-    }
-
     func remapPortals(identities: [(id: CGDirectDisplayID, name: String)]) {
         let idByName = Dictionary(grouping: identities) { $0.name }
             .compactMapValues { $0.first?.id }
         let liveIDs = Set(identities.map(\.id))
-
-        var changed = false
         portals = portals.map { portal -> Portal in
             var p = portal
             if !liveIDs.contains(p.fromDisplay), let newID = idByName[p.fromIdentity] {
                 p = Portal(fromDisplay: newID, fromEdge: p.fromEdge, toDisplay: p.toDisplay,
                            fromIdentity: p.fromIdentity, toIdentity: p.toIdentity)
-                changed = true
             }
             if !liveIDs.contains(p.toDisplay), let newID = idByName[p.toIdentity] {
                 p = Portal(fromDisplay: p.fromDisplay, fromEdge: p.fromEdge, toDisplay: newID,
                            fromIdentity: p.fromIdentity, toIdentity: p.toIdentity)
-                changed = true
             }
             return p
         }
-        if changed { persist() }
-    }
-
-    private func load() {
-        portals = Defaults[.portalConfig]
-        presets = Defaults[.presets]
-    }
-
-    private var persistTask: Task<Void, Never>?
-
-    private func setupAutoSave() {
-        observePortals()
-    }
-
-    private func observePortals() {
-        withObservationTracking {
-            _ = self.portals
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.schedulePersist()
-                self?.observePortals()
-            }
-        }
-    }
-
-    private func schedulePersist() {
-        persistTask?.cancel()
-        persistTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
-            self.persist()
-        }
-    }
-
-    private func persist() {
-                Defaults[.portalConfig] = portals
-    }
-
-    private func persistPresets() {
-                Defaults[.presets] = presets
     }
 }

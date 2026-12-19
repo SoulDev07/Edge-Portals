@@ -1,5 +1,4 @@
 import AppKit
-import Defaults
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -23,9 +22,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.openSettings()
         }
         return true
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        PortalStore.shared.flush()
     }
 }

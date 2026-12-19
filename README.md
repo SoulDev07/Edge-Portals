@@ -74,7 +74,6 @@ Other scripts:
 | --- | --- |
 | `scripts/reset-permissions.sh` | Reset the Input Monitoring and Accessibility grants |
 | `scripts/uninstall.sh` | Remove the app, its settings and its permissions |
-| `scripts/make-icon.sh` | Regenerate `AppIcon.icns` |
 
 ## Configure
 

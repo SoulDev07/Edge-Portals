@@ -21,16 +21,7 @@ struct MenuBarContentView: View {
         }
 
         Menu("Presets") {
-            if store.presets.isEmpty {
-                Text("No presets saved")
-                    .disabled(true)
-            } else {
-                ForEach(store.presets) { preset in
-                    Button(preset.name) {
-                        store.loadPreset(preset)
-                    }
-                }
-            }
+            PresetList()
         }
 
         Divider()

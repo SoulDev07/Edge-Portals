@@ -7,13 +7,11 @@ struct EdgePortalsApp: App {
 
     init() {
         PortalEngine.shared.start()
-        _ = PortalStore.shared
 
         if !Defaults[.hasLaunched] {
             autoConfigure()
             Defaults[.hasLaunched] = true
         }
-
     }
 
     var body: some Scene {
@@ -35,6 +33,6 @@ struct EdgePortalsApp: App {
         let others = displays.filter { $0.displayID != primary.displayID }
         guard let external = others.first else { return }
         PortalStore.shared.setEdgeTarget(from: primary.displayID, edge: .right, to: external.displayID)
-        Log.info("Auto-configured: \(primary.name) right edge → \(external.name)", category: Log.engine)
+        Log.engine.info("Auto-configured: \(primary.name) right edge → \(external.name)")
     }
 }

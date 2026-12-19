@@ -16,7 +16,6 @@ DerivedData/
 
 # Build artifacts
 *.app
-AppIcon.icns
 *.dSYM
 
 # Temp

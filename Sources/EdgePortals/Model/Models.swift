@@ -7,23 +7,8 @@ enum PortalEdge: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    var label: String {
-        switch self {
-        case .left: return "Left Edge"
-        case .right: return "Right Edge"
-        case .top: return "Top Edge"
-        case .bottom: return "Bottom Edge"
-        }
-    }
-
-    var shortLabel: String {
-        switch self {
-        case .left: return "Left"
-        case .right: return "Right"
-        case .top: return "Top"
-        case .bottom: return "Bottom"
-        }
-    }
+    var shortLabel: String { rawValue.capitalized }
+    var label: String { "\(shortLabel) Edge" }
 
     var symbolName: String {
         switch self {
@@ -52,15 +37,6 @@ struct Portal: Codable, Hashable, Identifiable, Sendable {
     let toIdentity: String
 
     var id: String { "\(fromDisplay)-\(fromEdge.rawValue)-\(toDisplay)" }
-
-    init(fromDisplay: CGDirectDisplayID, fromEdge: PortalEdge, toDisplay: CGDirectDisplayID,
-         fromIdentity: String, toIdentity: String) {
-        self.fromDisplay = fromDisplay
-        self.fromEdge = fromEdge
-        self.toDisplay = toDisplay
-        self.fromIdentity = fromIdentity
-        self.toIdentity = toIdentity
-    }
 }
 
 struct DisplayInfo: Identifiable, Hashable, Sendable {

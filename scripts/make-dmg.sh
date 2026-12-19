@@ -15,14 +15,9 @@
 
 set -euo pipefail
 
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-RED='\033[0;31m'
-NC='\033[0m'
-
+source "$(dirname "$0")/lib.sh"
 cd "$(dirname "$0")/.."
 
-APP_NAME="EdgePortals"
 STAGE=".build/dmg-stage"
 APP_DIR="${STAGE}/${APP_NAME}.app"
 
@@ -54,10 +49,6 @@ rm -rf "$STAGE"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp ".build/release/${APP_NAME}" "$APP_DIR/Contents/MacOS/${APP_NAME}"
 
-if [ ! -f AppIcon.icns ]; then
-    echo "→ AppIcon.icns not found, generating from script..."
-    bash scripts/make-icon.sh
-fi
 cp AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
