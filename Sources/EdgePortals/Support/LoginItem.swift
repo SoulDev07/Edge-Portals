@@ -4,7 +4,6 @@ import ServiceManagement
 enum LoginItem {
     static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
 
-    /// Returns the resulting state, which stays unchanged if registration fails.
     static func set(_ enabled: Bool) -> Bool {
         do {
             if enabled {

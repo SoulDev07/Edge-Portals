@@ -41,6 +41,7 @@ struct Portal: Codable, Hashable, Identifiable, Sendable {
 
 struct DisplayInfo: Identifiable, Hashable, Sendable {
     let displayID: CGDirectDisplayID
+    let uuid: String
     let name: String
     let pixelSize: CGSize
     let isBuiltIn: Bool

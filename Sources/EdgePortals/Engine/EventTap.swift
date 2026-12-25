@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// A listen-only tap for mouse moves and drags, delivered on the main run loop.
 @MainActor
 final class EventTap {
     private var port: CFMachPort?
@@ -14,7 +13,6 @@ final class EventTap {
         self.handler = handler
     }
 
-    /// Returns false if the system refuses to create the tap. The owner must outlive the tap.
     func start() -> Bool {
         guard port == nil else { return true }
         let types: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]

@@ -47,6 +47,16 @@ private struct EdgeRowView: View {
         currentTarget != nil
     }
 
+    private var status: String {
+        guard let currentTarget else { return "Off — cursor stops at this edge" }
+        guard let target = otherDisplays.first(where: { $0.displayID == currentTarget }) else {
+            return "Target display is not connected"
+        }
+        let back = store.portal(from: currentTarget, edge: edge.opposite)?.toDisplay
+        if back == display.displayID { return "Cursor crosses here" }
+        return "One way — the \(edge.opposite.rawValue) edge of \(target.name) doesn't lead back"
+    }
+
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             Image(systemName: edge.symbolName)
@@ -58,7 +68,7 @@ private struct EdgeRowView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(edge.label)
                     .font(.body)
-                Text(isActive ? "Cursor crosses here" : "Off — cursor stops at this edge")
+                Text(status)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

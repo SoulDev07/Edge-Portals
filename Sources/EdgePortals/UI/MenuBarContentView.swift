@@ -12,10 +12,6 @@ struct MenuBarContentView: View {
         }
 
         Button("Settings…") {
-            // \.openSettings is SwiftUI's public API for surfacing the
-            // Settings scene; the private showSettingsWindow: selector is
-            // unreliable on current macOS. Activating first ensures the
-            // window can become key on a menu-bar-only (LSUIElement) app.
             NSApp.activate(ignoringOtherApps: true)
             openSettingsAction()
         }

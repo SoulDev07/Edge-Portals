@@ -2,9 +2,7 @@ import CoreGraphics
 
 typealias DisplayRect = (id: CGDirectDisplayID, rect: CGRect)
 
-/// Pure edge-crossing math in global display coordinates (top-left origin).
 enum CrossingGeometry {
-    /// Whether the cursor is pinned to `edge`, and how far this move pushes past it.
     static func pressure(edge: PortalEdge, source: CGRect, point: CGPoint,
                          delta: CGVector, tolerance: CGFloat) -> (pinned: Bool, pushOut: CGFloat) {
         let src = Axes(source, edge)
@@ -14,7 +12,13 @@ enum CrossingGeometry {
         return (pinned, (src.isHorizontal ? delta.dx : delta.dy) * (src.isFar ? 1 : -1))
     }
 
-    /// Where the cursor lands: same relative position, `inset` points in from the opposite side.
+    static func isNearCorner(_ point: CGPoint, edge: PortalEdge, source: CGRect, deadZone: CGFloat) -> Bool {
+        let src = Axes(source, edge)
+        let across = src.split(point).across
+        let zone = min(deadZone, src.across.length / 4)
+        return across < src.across.min + zone || across > src.across.max - zone
+    }
+
     static func landing(edge: PortalEdge, source: CGRect, destination: CGRect,
                         point: CGPoint, inset: CGFloat) -> CGPoint {
         let src = Axes(source, edge)
@@ -27,7 +31,6 @@ enum CrossingGeometry {
         return src.isHorizontal ? CGPoint(x: along, y: across) : CGPoint(x: across, y: along)
     }
 
-    /// The display containing `p`, or the closest one.
     static func nearestDisplay(_ p: CGPoint, in all: [DisplayRect]) -> DisplayRect? {
         if let hit = all.first(where: {
             $0.rect.minX <= p.x && p.x < $0.rect.maxX
@@ -44,10 +47,8 @@ enum CrossingGeometry {
 
     private typealias Span = (min: CGFloat, max: CGFloat, length: CGFloat)
 
-    /// A rectangle seen from an edge: `along` points through the edge, `across` runs beside it.
     private struct Axes {
         let isHorizontal: Bool
-        /// True for the right and bottom edges, which sit at the larger coordinate.
         let isFar: Bool
         let along: Span
         let across: Span

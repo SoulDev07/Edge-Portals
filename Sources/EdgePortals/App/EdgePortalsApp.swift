@@ -1,5 +1,4 @@
 import SwiftUI
-import Defaults
 
 @main
 struct EdgePortalsApp: App {
@@ -7,16 +6,13 @@ struct EdgePortalsApp: App {
 
     init() {
         PortalEngine.shared.start()
-
-        if !Defaults[.hasLaunched] {
-            autoConfigure()
-            Defaults[.hasLaunched] = true
-        }
     }
 
     var body: some Scene {
-        MenuBarExtra("Edge Portals", systemImage: "rectangle.split.2x1") {
+        MenuBarExtra {
             MenuBarContentView()
+        } label: {
+            MenuBarLabel()
         }
         .menuBarExtraStyle(.menu)
 
@@ -25,14 +21,17 @@ struct EdgePortalsApp: App {
         }
         .windowResizability(.contentSize)
     }
+}
 
-    private func autoConfigure() {
-        let displays = PortalEngine.shared.activeDisplays
-        guard displays.count >= 2 else { return }
-        let primary = displays.first { $0.isBuiltIn } ?? displays[0]
-        let others = displays.filter { $0.displayID != primary.displayID }
-        guard let external = others.first else { return }
-        PortalStore.shared.setEdgeTarget(from: primary.displayID, edge: .right, to: external.displayID)
-        Log.engine.info("Auto-configured: \(primary.name) right edge → \(external.name)")
+private struct MenuBarLabel: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Image(systemName: "rectangle.split.2x1")
+            .accessibilityLabel("Edge Portals")
+            .onReceive(NotificationCenter.default.publisher(for: AppDelegate.reopened)) { _ in
+                NSApp.activate(ignoringOtherApps: true)
+                openSettings()
+            }
     }
 }

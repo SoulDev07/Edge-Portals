@@ -1,15 +1,22 @@
+import CoreGraphics
 import Foundation
 import Defaults
 import Testing
 @testable import EdgePortals
 
-/// Uses the test process's own defaults domain, never the app's.
 @MainActor
 @Suite(.serialized)
 struct PortalStoreTests {
     let store = PortalStore.shared
 
-    init() { store.clearAll() }
+    init() {
+        store.updateDisplays([])
+        store.clearAll()
+    }
+
+    private func display(_ id: CGDirectDisplayID, _ uuid: String, _ name: String = "Monitor") -> DisplayInfo {
+        DisplayInfo(displayID: id, uuid: uuid, name: name, pixelSize: .zero, isBuiltIn: false)
+    }
 
     @Test func settingAnEdgeAddsTheReturnRoute() {
         store.setEdgeTarget(from: 1, edge: .right, to: 2)
@@ -26,10 +33,43 @@ struct PortalStoreTests {
     }
 
     @Test func remapsRoutesWhenDisplayIDsChange() {
+        store.updateDisplays([display(1, "A"), display(2, "B")])
         store.setEdgeTarget(from: 1, edge: .right, to: 2)
-        store.remapPortals(identities: [(1, "Display 1"), (7, "Display 2")])
+        store.updateDisplays([display(1, "A"), display(7, "B")])
         #expect(store.portal(from: 1, edge: .right)?.toDisplay == 7)
         #expect(store.portal(from: 7, edge: .left)?.toDisplay == 1)
+    }
+
+    @Test func identicalMonitorsThatSwapIDsKeepTheirRoutes() {
+        store.updateDisplays([display(1, "A"), display(2, "B")])
+        store.setEdgeTarget(from: 1, edge: .right, to: 2)
+        store.updateDisplays([display(2, "A"), display(1, "B")])
+        #expect(store.portal(from: 2, edge: .right)?.toDisplay == 1)
+    }
+
+    @Test func loadingAPresetUsesTheCurrentIDs() throws {
+        store.updateDisplays([display(1, "A"), display(2, "B")])
+        store.setEdgeTarget(from: 1, edge: .right, to: 2)
+        store.savePreset(name: "Desk")
+        let saved = try #require(store.presets.last)
+        store.updateDisplays([display(3, "A"), display(4, "B")])
+        store.loadPreset(saved)
+        #expect(store.portal(from: 3, edge: .right)?.toDisplay == 4)
+    }
+
+    @Test func routesSavedByNameAreUpgradedToUUIDs() {
+        store.setEdgeTarget(from: 1, edge: .right, to: 2)
+        store.updateDisplays([display(1, "A", "Display 1"), display(2, "B", "Display 2")])
+        #expect(store.portal(from: 1, edge: .right)?.toIdentity == "B")
+    }
+
+    @Test func anAbsentDisplayDoesNotHandItsRoutesToAnother() {
+        store.updateDisplays([display(1, "A"), display(2, "B")])
+        store.setEdgeTarget(from: 1, edge: .right, to: 2)
+        store.updateDisplays([display(1, "A"), display(2, "C", "Other")])
+        #expect(store.portal(from: 1, edge: .right)?.toDisplay == kCGNullDirectDisplay)
+        store.updateDisplays([display(1, "A"), display(5, "B")])
+        #expect(store.portal(from: 1, edge: .right)?.toDisplay == 5)
     }
 
     @Test func presetsRestoreRoutes() throws {

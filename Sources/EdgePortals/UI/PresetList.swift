@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The saved presets as menu items, shared by the menu bar and Settings.
 struct PresetList: View {
     private let store = PortalStore.shared
 

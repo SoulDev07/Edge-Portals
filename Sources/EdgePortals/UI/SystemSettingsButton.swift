@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A button that opens a System Settings pane.
 struct SystemSettingsButton: View {
     let title: String
     let pane: String

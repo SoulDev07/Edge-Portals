@@ -1,3 +1,4 @@
+import Defaults
 import SwiftUI
 
 struct SettingsView: View {
@@ -38,6 +39,11 @@ struct SettingsView: View {
                     set: { launchAtLogin = LoginItem.set($0) }
                 ))
 
+                Defaults.Toggle(key: .cornerDeadZonesEnabled) {
+                    Text("Corner dead zones")
+                    Text("Portals stay off near screen corners, so they don't clash with Hot Corners.")
+                }
+
                 HStack(spacing: 12) {
                     Button("Reset to Defaults", role: .destructive) {
                         store.clearAll()
@@ -62,6 +68,8 @@ struct SettingsView: View {
                         .foregroundStyle(.tertiary)
                 }
             }
+
+            TuningSection()
         }
         .formStyle(.grouped)
         .frame(minWidth: 480, idealWidth: 580, maxWidth: .infinity,

@@ -20,12 +20,13 @@ Example: an external display sits to the right of a MacBook. Natively the cursor
 - A listen-only `CGEventTap` observes mouse moves and drags.
 - When the cursor pins at an enabled edge and keeps pushing past it, the app accumulates the push-through.
 - After about 10 points of push-through, the app warps the cursor to the matching proportional position on the target display's opposite edge.
-- Selecting a target for an edge arms the opposite edge of the target display to return, so every route works both ways.
+- Selecting a target for an edge arms the opposite edge of the target display to return. If that edge already leads elsewhere, the route is one way, and Settings says so.
 
 ## Features
 
 - Multi-edge crossing. Enable any combination of left, right, top, and bottom edges per display.
 - Multiple edges can point to the same target display.
+- Optional corner dead zones, so portals don't clash with Hot Corners.
 - Adjustable sensitivity (see Advanced tuning).
 - Menu bar app with no Dock icon.
 - Auto-reconnect when displays change.
@@ -82,11 +83,13 @@ Click the menu bar icon, then choose Settings. Each display lists four edges wit
 - Off: the cursor behaves natively at that edge.
 - Right edge to External Display: pushing past the right edge jumps to the external display. The external display's left edge pushes back.
 
-Settings persist across launches. On first launch the app configures the built-in display's right edge to the first external display.
+Settings persist across launches. The first time two displays are connected, the app configures the built-in display's right edge to the first external display and turns itself on.
+
+Turn on **Corner dead zones** under General to keep portals off near the screen corners.
 
 ## Advanced tuning
 
-These values live in `UserDefaults` under `com.edgeportals.app`:
+Change these under **Advanced** in Settings. They are stored in `UserDefaults` under `com.edgeportals.app`:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -95,6 +98,7 @@ These values live in `UserDefaults` under `com.edgeportals.app`:
 | `edgePortals.landingInset` | 2.0 | Pixels inside the target display where the cursor lands |
 | `edgePortals.momentumCarry` | 150.0 | How far past the edge the push carries into the target. 0 lands at the edge |
 | `edgePortals.warpCooldown` | 0.12 | Minimum seconds between jumps |
+| `edgePortals.cornerDeadZoneSize` | 20.0 | Length of each corner dead zone, when dead zones are on |
 
 Example:
 

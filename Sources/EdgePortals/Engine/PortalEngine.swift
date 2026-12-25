@@ -3,7 +3,6 @@ import Defaults
 import Observation
 import QuartzCore
 
-/// Coordinates permissions, the event tap and the displays, and moves the cursor through portals.
 @MainActor
 @Observable
 final class PortalEngine {
@@ -15,34 +14,29 @@ final class PortalEngine {
 
     @ObservationIgnored private lazy var tap = EventTap { [unowned self] in handle($0) }
     @ObservationIgnored private var displayRects: [DisplayRect] = []
-    @ObservationIgnored private var overshoot: [String: CGFloat] = [:]
-    @ObservationIgnored private var lastWarpTime: TimeInterval = 0
+    @ObservationIgnored private var tracker = CrossingTracker()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var permissionTimer: Timer?
 
     private init() {}
 
     func start() {
-        PortalStore.shared.identityProvider = { [weak self] id in
-            self?.activeDisplays.first(where: { $0.displayID == id })?.name
-        }
         refreshDisplays()
         _ = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
-            // Debounce: displays often report several changes in quick succession.
+        ) { _ in
             MainActor.assumeIsolated {
-                self?.refreshTask?.cancel()
-                self?.refreshTask = Task { @MainActor [weak self] in
+                self.refreshTask?.cancel()
+                self.refreshTask = Task {
                     try? await Task.sleep(for: .milliseconds(500))
                     guard !Task.isCancelled else { return }
-                    self?.refreshDisplays()
+                    self.refreshDisplays()
                 }
             }
         }
-        if Defaults[.engineEnabled] {
+        if Defaults[.engineEnabled], !enabled {
             setEnabled(true)
         }
     }
@@ -68,7 +62,6 @@ final class PortalEngine {
         monitorPermissions(every: needsPermission ? 2 : 10)
     }
 
-    /// Checks every 10 s, or every 2 s while the tap cannot be created despite having permission.
     private func monitorPermissions(every interval: TimeInterval) {
         guard permissionTimer?.timeInterval != interval else { return }
         permissionTimer?.invalidate()
@@ -94,61 +87,64 @@ final class PortalEngine {
 
     private func stopTap() {
         tap.stop()
-        overshoot.removeAll()
-        lastWarpTime = 0
+        tracker.reset()
     }
 
     private func refreshDisplays() {
         let displays = Displays.active()
         activeDisplays = displays.map(\.info)
         displayRects = displays.map { ($0.info.displayID, $0.rect) }
-        if !displays.isEmpty {
-            PortalStore.shared.remapPortals(identities: activeDisplays.map { ($0.displayID, $0.name) })
+        PortalStore.shared.updateDisplays(activeDisplays)
+        configureFirstLaunch()
+    }
+
+    private func configureFirstLaunch() {
+        guard !Defaults[.hasLaunched] else { return }
+        if PortalStore.shared.portals.isEmpty {
+            guard activeDisplays.count >= 2 else { return }
+            let primary = activeDisplays.first { $0.isBuiltIn } ?? activeDisplays[0]
+            guard let external = activeDisplays.first(where: { $0.displayID != primary.displayID }) else { return }
+            PortalStore.shared.setEdgeTarget(from: primary.displayID, edge: .right, to: external.displayID)
+            Log.engine.info("Auto-configured: \(primary.name) right edge → \(external.name)")
+            setEnabled(true)
         }
+        Defaults[.hasLaunched] = true
     }
 
     private func handle(_ event: CGEvent) {
         guard enabled else { return }
 
-        let delta = CGVector(dx: event.getDoubleValueField(.mouseEventDeltaX),
-                             dy: event.getDoubleValueField(.mouseEventDeltaY))
-        guard delta != .zero else { return }
-
-        let now = CACurrentMediaTime()
-        guard now - lastWarpTime >= Defaults[.warpCooldown] else { return }
-
-        let point = event.location
-        guard let source = CrossingGeometry.nearestDisplay(point, in: displayRects) else { return }
-
-        for portal in PortalStore.shared.portals where portal.fromDisplay == source.id {
-            guard let destination = displayRects.first(where: { $0.id == portal.toDisplay }) else { continue }
-            let pressure = CrossingGeometry.pressure(edge: portal.fromEdge, source: source.rect, point: point,
-                                                     delta: delta, tolerance: Defaults[.edgeTolerance])
-            if pressure.pinned && pressure.pushOut > 0 {
-                overshoot[portal.id, default: 0] += pressure.pushOut
-            } else if pressure.pushOut < 0 || !pressure.pinned {
-                overshoot[portal.id] = 0
-            } else {
-                overshoot[portal.id, default: 0] -= 0.5
-            }
-
-            let carry = overshoot[portal.id, default: 0]
-            guard carry >= Defaults[.triggerThreshold] else { continue }
-            overshoot.removeAll()
-            lastWarpTime = now
-            let inset = Defaults[.landingInset] + min(carry, Defaults[.momentumCarry])
-            warp(to: CrossingGeometry.landing(edge: portal.fromEdge, source: source.rect,
-                                              destination: destination.rect, point: point, inset: inset))
-            break
-        }
+        let move = CursorMove(point: event.location,
+                              delta: CGVector(dx: event.getDoubleValueField(.mouseEventDeltaX),
+                                              dy: event.getDoubleValueField(.mouseEventDeltaY)),
+                              time: CACurrentMediaTime())
+        guard let target = tracker.process(move, portals: PortalStore.shared.portals,
+                                           displays: displayRects, settings: currentSettings) else { return }
+        warp(to: target, continuing: event)
     }
 
-    private func warp(to target: CGPoint) {
+    private var currentSettings: CrossingSettings {
+        CrossingSettings(triggerThreshold: Defaults[.triggerThreshold],
+                         edgeTolerance: Defaults[.edgeTolerance],
+                         landingInset: Defaults[.landingInset],
+                         momentumCarry: Defaults[.momentumCarry],
+                         warpCooldown: Defaults[.warpCooldown],
+                         cornerDeadZone: Defaults[.cornerDeadZonesEnabled] ? Defaults[.cornerDeadZoneSize] : 0)
+    }
+
+    private func warp(to target: CGPoint, continuing event: CGEvent) {
         CGAssociateMouseAndMouseCursorPosition(1)
         CGWarpMouseCursorPosition(target)
-        if let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
-                              mouseCursorPosition: target, mouseButton: .left) {
-            move.post(tap: .cgSessionEventTap)
+        let button: CGMouseButton = switch event.type {
+        case .rightMouseDragged: .right
+        case .otherMouseDragged: .center
+        default: .left
         }
+        guard let move = CGEvent(mouseEventSource: nil, mouseType: event.type,
+                                 mouseCursorPosition: target, mouseButton: button) else { return }
+        move.setIntegerValueField(.mouseEventButtonNumber,
+                                  value: event.getIntegerValueField(.mouseEventButtonNumber))
+        move.flags = event.flags
+        move.post(tap: .cgSessionEventTap)
     }
 }

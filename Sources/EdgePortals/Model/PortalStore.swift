@@ -15,7 +15,7 @@ final class PortalStore {
         didSet { Defaults[.presets] = presets }
     }
 
-    var identityProvider: ((CGDirectDisplayID) -> String?)?
+    private var displays: [DisplayInfo] = []
 
     private init() {}
 
@@ -37,8 +37,8 @@ final class PortalStore {
 
         guard let target, target != display else { return }
 
-        let fromIdentity = identityProvider?(display) ?? "Display \(display)"
-        let toIdentity = identityProvider?(target) ?? "Display \(target)"
+        let fromIdentity = identity(of: display)
+        let toIdentity = identity(of: target)
         portals.append(Portal(fromDisplay: display, fromEdge: edge, toDisplay: target,
                               fromIdentity: fromIdentity, toIdentity: toIdentity))
 
@@ -57,24 +57,43 @@ final class PortalStore {
     }
 
     func loadPreset(_ preset: PortalPreset) {
-        portals = preset.portals
+        portals = remapped(preset.portals)
     }
 
-    func remapPortals(identities: [(id: CGDirectDisplayID, name: String)]) {
-        let idByName = Dictionary(grouping: identities) { $0.name }
-            .compactMapValues { $0.first?.id }
-        let liveIDs = Set(identities.map(\.id))
-        portals = portals.map { portal -> Portal in
-            var p = portal
-            if !liveIDs.contains(p.fromDisplay), let newID = idByName[p.fromIdentity] {
-                p = Portal(fromDisplay: newID, fromEdge: p.fromEdge, toDisplay: p.toDisplay,
-                           fromIdentity: p.fromIdentity, toIdentity: p.toIdentity)
-            }
-            if !liveIDs.contains(p.toDisplay), let newID = idByName[p.toIdentity] {
-                p = Portal(fromDisplay: p.fromDisplay, fromEdge: p.fromEdge, toDisplay: newID,
-                           fromIdentity: p.fromIdentity, toIdentity: p.toIdentity)
-            }
-            return p
+    func updateDisplays(_ connected: [DisplayInfo]) {
+        displays = connected
+        portals = remapped(portals)
+        presets = presets.map { preset in
+            var updated = preset
+            updated.portals = remapped(preset.portals)
+            return updated
         }
+    }
+
+    private func identity(of display: CGDirectDisplayID) -> String {
+        displays.first { $0.displayID == display }?.uuid ?? "Display \(display)"
+    }
+
+    private func remapped(_ routes: [Portal]) -> [Portal] {
+        routes.map { portal in
+            let from = resolve(portal.fromDisplay, portal.fromIdentity)
+            let to = resolve(portal.toDisplay, portal.toIdentity)
+            return Portal(fromDisplay: from.id, fromEdge: portal.fromEdge, toDisplay: to.id,
+                          fromIdentity: from.identity, toIdentity: to.identity)
+        }
+    }
+
+    /// Routes saved by older versions hold a display name, which is upgraded to its UUID here.
+    private func resolve(_ id: CGDirectDisplayID,
+                         _ identity: String) -> (id: CGDirectDisplayID, identity: String) {
+        if let match = displays.first(where: { $0.uuid == identity }) {
+            return (match.displayID, identity)
+        }
+        if let match = displays.first(where: { $0.displayID == id && $0.name == identity })
+            ?? displays.first(where: { $0.name == identity }) {
+            return (match.displayID, match.uuid)
+        }
+        let isTaken = displays.contains { $0.displayID == id }
+        return (isTaken ? kCGNullDirectDisplay : id, identity)
     }
 }
